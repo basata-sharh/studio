@@ -637,16 +637,8 @@ function drawScene(ctx, img, W, H, motion, p){
   ctx.restore();
 }
 
-function drawCaption(ctx, text, W, H){
-  if(!text) return;
-  const fs = Math.round(W * 0.062);
-  ctx.save();
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `700 ${fs}px "Noto Naskh Arabic","Noto Sans Arabic",Tahoma,sans-serif`;
-  const maxW = W*0.84;
-  const words = text.split(/\s+/);
+function wrapText(ctx, text, maxW){
+  const words = String(text).split(/\s+/).filter(Boolean);
   const lines = [];
   let cur = '';
   for(const w of words){
@@ -655,15 +647,37 @@ function drawCaption(ctx, text, W, H){
     else cur = test;
   }
   if(cur) lines.push(cur);
-  const shown = lines.slice(0, 5);
-  const lh = fs*1.45;
-  const padY = fs*0.6;
-  const blockH = shown.length*lh + padY*2;
-  const y0 = H*0.92 - blockH;
-  const x0 = W*0.05, bw = W*0.9;
-  ctx.globalAlpha = 0.55;
+  return lines;
+}
+
+/* Caption never truncates: the font shrinks until the whole line fits. */
+function drawCaption(ctx, text, W, H){
+  if(!text) return;
+  const base = Math.round(W * 0.062);
+  const min = Math.round(base * 0.5);
+  const maxW = W * 0.84;
+  let fs = base, lines = [];
+  for(; fs >= min; fs -= 2){
+    ctx.font = `700 ${fs}px "Noto Naskh Arabic","Noto Sans Arabic",Tahoma,sans-serif`;
+    lines = wrapText(ctx, text, maxW);
+    if(lines.length <= 7) break;
+  }
+  if(fs < min) fs = min;
+  ctx.font = `700 ${fs}px "Noto Naskh Arabic","Noto Sans Arabic",Tahoma,sans-serif`;
+  lines = wrapText(ctx, text, maxW);
+
+  ctx.save();
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const lh = fs * 1.42;
+  const padY = fs * 0.55;
+  const blockH = lines.length * lh + padY * 2;
+  const y0 = H * 0.93 - blockH;
+  const x0 = W * 0.05, bw = W * 0.9;
+  ctx.globalAlpha = 0.58;
   ctx.fillStyle = '#000';
-  const r = fs*0.5;
+  const r = fs * 0.5;
   ctx.beginPath();
   ctx.moveTo(x0+r, y0);
   ctx.lineTo(x0+bw-r, y0); ctx.quadraticCurveTo(x0+bw, y0, x0+bw, y0+r);
@@ -673,7 +687,7 @@ function drawCaption(ctx, text, W, H){
   ctx.closePath(); ctx.fill();
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#fff';
-  shown.forEach((ln, k) => ctx.fillText(ln, W/2, y0 + padY + lh*(k + 0.5)));
+  lines.forEach((ln, k) => ctx.fillText(ln, W/2, y0 + padY + lh*(k + 0.5)));
   ctx.restore();
 }
 
